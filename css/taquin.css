@@ -176,22 +176,41 @@ footer {
     color: white;
     border-color: var(--couleurTitres);
 }
-/* Option 1 : Un effet de "pulsation" lumineuse (très élégant) */
-.piece.en-lecture {
-    box-shadow: inset 0 0 20px 5px rgba(255, 255, 255, 0.8);
-    filter: brightness(1.3);
-    transform: scale(0.98); /* Légère pression vers l'enfoncement */
-    transition: all 0.1s ease;
+/* Effet de balayage synchronisé avec le son */
+.piece {
+    position: relative;
+    overflow: hidden;
 }
-
-/* Option 2 : Un filtre de couleur (si ton image de fond est sobre) */
-.piece.en-lecture {
-    filter: sepia(1) hue-rotate(90deg) saturate(2); /* Donne un aspect vert fluo */
+/* Voile sombre sur la pièce en lecture */
+.piece::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0);
+    transition: background 0.1s ease;
+    pointer-events: none;
+    z-index: 1;
 }
-
-/* Option 3 : Une simple bordure lumineuse */
-.piece.en-lecture {
-    outline: 3px solid #00ffcc;
-    outline-offset: -3px;
-    z-index: 10; /* Pour passer au-dessus des autres bordures */
+.piece.en-lecture::before {
+    background: rgba(0, 0, 0, 0.35);
+}
+/* Balayage lumineux par-dessus le voile */
+.piece::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -60%;
+    width: 60%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.6), transparent);
+    animation: none;
+    pointer-events: none;
+    z-index: 2;
+}
+.piece.en-lecture::after {
+    animation: balayage var(--seg-duration, 0.5s) linear forwards;
+}
+@keyframes balayage {
+    from { left: -60%; }
+    to   { left: 110%; }
 }

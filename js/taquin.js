@@ -167,8 +167,9 @@ function jouerSequenceAudioDepuis(orderClic) {
         let debutEffet = tempsEcoule * 1000;
         let finEffet = (tempsEcoule + segmentDuration) * 1000;
 
-        // Étape A : Allumer la pièce
+        // Étape A : Allumer la pièce avec la durée du segment
         let idAllumage = setTimeout(() => {
+            piece.style.setProperty('--seg-duration', segmentDuration + 's');
             piece.classList.add("en-lecture");
         }, debutEffet);
         activeTimeouts.push(idAllumage); // On enregistre le minuteur
