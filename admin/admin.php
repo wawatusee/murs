@@ -10,7 +10,7 @@ if(isset($_GET['logout'])){
 
 require "../config.php";
 $dos = "../".$dirImages;
-$dir = opendir($dos."/min/");
+$dir = opendir($dos);
 $largeurMiniature = 200;
 $largeurImageTaquin = 400;
 
@@ -61,7 +61,56 @@ if(!empty($_FILES) && isset($_FILES['img']) && $_FILES['img']['error'] === 0){
     }
 }
 
-// Traitement sélection image active
+// Traitement upload MP3
+$audioErrors = [
+    1 => "Le fichier dépasse la limite autorisée par le serveur.",
+    2 => "Le fichier est trop volumineux.",
+    3 => "Le fichier n'a été que partiellement envoyé.",
+    6 => "Dossier temporaire manquant sur le serveur.",
+    7 => "Échec de l'écriture sur le disque.",
+];
+if(!empty($_FILES) && isset($_FILES['audio']) && $_FILES['audio']['error'] === 0){
+    $audioFile = $_FILES['audio'];
+    $audioName = basename($audioFile['name']);
+    $audioParts = explode(".", $audioName);
+    $audioExt = strtolower(end($audioParts));
+    $allowedAudio = ['mp3','wav','ogg'];
+    $allowedMime = ['audio/mpeg','audio/wav','audio/ogg','audio/wave','audio/x-wav'];
+
+    // Vérification magic bytes
+    $handle = fopen($audioFile['tmp_name'], 'rb');
+    $magic = fread($handle, 3);
+    fclose($handle);
+    $isValidMagic = ($magic === 'ID3' || substr($magic, 0, 2) === "\xFF\xFB" || substr($magic, 0, 4) === 'OggS' || substr($magic, 0, 4) === 'RIFF');
+
+    if(!in_array($audioExt, $allowedAudio)){
+        $message = "Format non accepté. Utilisez mp3, wav ou ogg.";
+        $messageType = "error";
+    } elseif(!in_array($audioFile['type'], $allowedMime)){
+        $message = "Type MIME non reconnu.";
+        $messageType = "error";
+    } elseif(!$isValidMagic){
+        $message = "Le fichier ne semble pas être un fichier audio valide.";
+        $messageType = "error";
+    } elseif($audioFile['size'] > 20 * 1024 * 1024){
+        $message = "Le fichier dépasse la limite de 20 Mo.";
+        $messageType = "error";
+    } else {
+        $destAudio = "../sons/".$audioName;
+        if(!is_dir("../sons")) mkdir("../sons");
+        if(move_uploaded_file($audioFile['tmp_name'], $destAudio)){
+            $message = "Son «&nbsp;".$audioName."&nbsp;» uploadé.";
+            $messageType = "success";
+        } else {
+            $message = "Impossible d'enregistrer le fichier audio.";
+            $messageType = "error";
+        }
+    }
+} elseif(!empty($_FILES) && isset($_FILES['audio']) && $_FILES['audio']['error'] !== 4){
+    $code = $_FILES['audio']['error'];
+    $message = isset($audioErrors[$code]) ? $audioErrors[$code] : "Erreur d'upload audio (code $code).";
+    $messageType = "error";
+}
 if(isset($_POST['defaultTaquin'])){
     $newImage = basename($_POST['defaultTaquin']);
     $jsonImageTaquin->image_taquin = $newImage;
@@ -71,6 +120,19 @@ if(isset($_POST['defaultTaquin'])){
     $message = "Image active mise à jour.";
     $messageType = "success";
 }
+
+// Traitement sélection son actif
+if(isset($_POST['defaultSon'])){
+    $newSon = basename($_POST['defaultSon']);
+    if(file_exists("../sons/".$newSon)){
+        $jsonImageTaquin->son_actif = $newSon;
+        file_put_contents("../js/image-taquin.json", json_encode($jsonImageTaquin));
+        $message = "Son actif mis à jour : «&nbsp;".$newSon."&nbsp;».";
+        $messageType = "success";
+    }
+}
+
+$sonActif = isset($jsonImageTaquin->son_actif) ? $jsonImageTaquin->son_actif : '';
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -288,7 +350,6 @@ if(isset($_POST['defaultTaquin'])){
         <div class="header-left">
             <a href="../index.php" class="back-link">← Taquin</a>
             <h1>Administration</h1>
-            <a href="admin-gif.php" class="back-link">+ Créer un GIF</a>
         </div>
         <a href="?logout" class="logout-link">Déconnexion</a>
     </header>
@@ -315,6 +376,51 @@ if(isset($_POST['defaultTaquin'])){
     </section>
 
     <section>
+        <h2>Son du taquin</h2>
+        <form method="post" action="" enctype="multipart/form-data">
+            <div class="upload-zone">
+                <label class="file-input-label">
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M8 2v9M4 6l4-4 4 4"/><path d="M2 13h12"/>
+                    </svg>
+                    Choisir un son
+                    <input type="file" name="audio" id="audioInput" accept="audio/mpeg,audio/wav,audio/ogg" onchange="updateAudioName(this)"/>
+                </label>
+                <span class="file-name" id="audioName">mp3, wav, ogg — max 20 Mo</span>
+                <button type="submit" class="btn-upload">Envoyer</button>
+            </div>
+        </form>
+        <?php
+        $sonsDispo = [];
+        if(is_dir("../sons/")){
+            foreach(scandir("../sons/") as $f){
+                $ext = strtolower(pathinfo($f, PATHINFO_EXTENSION));
+                if(in_array($ext, ['mp3','wav','ogg'])) $sonsDispo[] = $f;
+            }
+        }
+        if(!empty($sonsDispo)): ?>
+        <div class="gallery" style="margin-top:1rem">
+            <?php foreach($sonsDispo as $son):
+                $isActiveSon = ($son === $sonActif); ?>
+            <div class="thumb <?php echo $isActiveSon ? 'active' : ''; ?>" style="width:auto;min-width:140px">
+                <div class="thumb-info" style="border-top:none;padding:8px 10px 4px">
+                    <?php echo htmlspecialchars(pathinfo($son, PATHINFO_FILENAME)); ?>
+                </div>
+                <div class="thumb-actions">
+                    <form method="post" action="" style="flex:1">
+                        <input type="hidden" name="defaultSon" value="<?php echo htmlspecialchars($son); ?>"/>
+                        <button type="submit" class="btn-select <?php echo $isActiveSon ? 'selected' : ''; ?>">
+                            <?php echo $isActiveSon ? '✓ Actif' : 'Activer'; ?>
+                        </button>
+                    </form>
+                </div>
+            </div>
+            <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
+    </section>
+
+    <section>
         <h2>Galerie</h2>
         <div class="gallery">
         <?php
@@ -324,10 +430,12 @@ if(isset($_POST['defaultTaquin'])){
             if(!in_array($incoming_format, $allowed_format)) continue;
             $imageName = substr($file, 0, -4);
             $isActive = ($imageName === $nameSelected);
+            // La miniature GIF reste en .gif, les autres sont converties en .jpg par imgClass
+            $miniExt = ($incoming_format === 'gif') ? 'gif' : 'jpg';
         ?>
             <div class="thumb <?php echo $isActive ? 'active' : ''; ?>">
                 <a class="zoom-link" href="<?php echo $dos.$file; ?>" rel="zoombox[galerie]">
-                    <img src="<?php echo $dos.'min/'.$file; ?>" alt="<?php echo $imageName; ?>"/>
+                    <img src="<?php echo $dos.'min/'.$imageName.'.'.$miniExt; ?>" alt="<?php echo $imageName; ?>"/>
                 </a>
                 <div class="thumb-info"><?php echo $imageName; ?></div>
                 <div class="thumb-actions">
@@ -353,6 +461,9 @@ if(isset($_POST['defaultTaquin'])){
 <script>
 function updateFileName(input){
     document.getElementById('fileName').textContent = input.files[0] ? input.files[0].name : 'jpg, png, gif';
+}
+function updateAudioName(input){
+    document.getElementById('audioName').textContent = input.files[0] ? input.files[0].name : 'mp3, wav, ogg — max 20 Mo';
 }
 </script>
 </body>

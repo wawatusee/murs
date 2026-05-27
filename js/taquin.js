@@ -32,7 +32,7 @@ function setBoard() {
     nbrPiecesPerLine = Number(getComputedStyle(document.documentElement).getPropertyValue('--nbrPiecesPerLine'));
 
     // 2. On LANCE le chargement du son ici (remplace 'chemin/vers/ton/son.mp3')
-    loadAudio('sons/ad1.mp3');
+    loadAudio('sons/' + sonActif);
 
     let numberOfPieces = nbrPiecesPerLine * nbrPiecesPerLine
     let scene = document.getElementById("scene")

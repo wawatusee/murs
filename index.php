@@ -45,9 +45,13 @@ $largeurPiece=round($sizeTaquin/$nbrPiecesPerLine);
         --ratioImage: <?php echo $ratioImage ?>;
         --nbrPiecesPerLine: <?php echo $nbrPiecesPerLine ?>
     }</style>
+    <?php
+    $sonActif = isset($jsonImageTaquin->son_actif) ? basename($jsonImageTaquin->son_actif) : 'ad1.mp3';
+    ?>
     <script>
         const nomImage = "<?php echo addslashes($nomImage); ?>";
         const nbrPiecesTotal = <?php echo (int)($nbrPiecesPerLine * $nbrPiecesPerLine); ?>;
+        const sonActif = "<?php echo addslashes($sonActif); ?>";
     </script>
 </head>
 <body>
